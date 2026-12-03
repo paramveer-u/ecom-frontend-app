@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { paymentService } from '../../services/paymentService';
-import { productService } from '../../services/productService';
 import Loading from '../../components/Loading';
 import { formatCurrency, formatDate, getStatusBadgeClass } from '../../utils/formatters';
 
-const STATUSES = ['ALL', 'Pending', 'Confirmed', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'];
+const STATUSES = ['ALL', 'Pending', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'];
 
 export default function ManageOrders() {
+  const [searchParams] = useSearchParams();
+  const initialStatus = searchParams.get('status');
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState(
+    initialStatus && STATUSES.includes(initialStatus) ? initialStatus : 'ALL'
+  );
   const [search, setSearch] = useState('');
   const [updating, setUpdating] = useState(null);
 
@@ -71,7 +75,7 @@ export default function ManageOrders() {
                       {order.order_status !== 'Cancelled' && order.order_status !== 'Delivered' && (
                         <select className="form-select" style={{ fontSize: '12px', padding: '5px 8px' }} disabled={updating === order.id} defaultValue="" onChange={e => { if (e.target.value) handleStatusUpdate(order.id, e.target.value); }}>
                           <option value="" disabled>Update...</option>
-                          {['Confirmed', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'].filter(s => s !== order.order_status).map(s => <option key={s} value={s}>{s}</option>)}
+                          {['Confirmed', 'Processing', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'].filter(s => s !== order.order_status).map(s => <option key={s} value={s}>{s}</option>)}
                         </select>
                       )}
                     </td>

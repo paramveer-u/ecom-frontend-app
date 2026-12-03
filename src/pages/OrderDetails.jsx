@@ -3,9 +3,20 @@ import { Link, useParams } from 'react-router-dom';
 import { orderService } from '../services/orderService';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
-import { FALLBACK_PRODUCT_IMAGE, formatCurrency, formatDate, getStatusBadgeClass, resolveImageUrl } from '../utils/formatters';
+import { FALLBACK_PRODUCT_IMAGE, formatCurrency, formatDate, formatDateTime, getStatusBadgeClass, resolveImageUrl } from '../utils/formatters';
 
-const ORDER_STEPS = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered'];
+const ORDER_STEPS = ['Pending', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered'];
+
+const STATUS_DESCRIPTIONS = {
+  Pending: 'Order received and awaiting confirmation.',
+  Confirmed: 'Order confirmed and queued for warehouse processing.',
+  Processing: 'Your electronics are being quality-checked and prepared.',
+  Packed: 'Your order is securely packed and ready for courier pickup.',
+  Shipped: 'Your package has been shipped and is in transit to your city.',
+  'Out for Delivery': 'Our delivery partner is out for delivery to your address today.',
+  Delivered: 'Package delivered successfully. Thank you for shopping with ElectroMart!',
+  Cancelled: 'This order has been cancelled.',
+};
 
 export default function OrderDetails() {
   const { id } = useParams();
@@ -40,7 +51,15 @@ export default function OrderDetails() {
       {/* Timeline */}
       {order.order_status !== 'Cancelled' && (
         <div className="card card-pad" style={{ marginBottom: '20px' }}>
-          <h2 style={{ fontSize: '16px', marginBottom: '16px' }}>Order Progress</h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+            <h2 style={{ fontSize: '16px' }}>Live Order Tracking</h2>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Last updated: {formatDateTime(order.updated_at || order.created_at)}
+            </span>
+          </div>
+          <div style={{ background: '#F7F8FA', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '12px 14px', marginBottom: '18px', fontSize: '14px', color: 'var(--navy-900)', fontWeight: 500 }}>
+            {STATUS_DESCRIPTIONS[order.order_status] || 'Tracking your order status.'}
+          </div>
           <div className="status-stepper">
             {ORDER_STEPS.map((step, i) => (
               <div key={step} className={`status-step ${i < currentStep ? 'done' : i === currentStep ? 'current' : ''}`}>

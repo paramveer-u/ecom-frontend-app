@@ -4,9 +4,21 @@ import { paymentService } from '../../services/paymentService';
 import Loading from '../../components/Loading';
 import { formatCurrency, formatDate, getStatusBadgeClass } from '../../utils/formatters';
 
+const PIPELINE_STATUSES = [
+  'Pending',
+  'Confirmed',
+  'Processing',
+  'Packed',
+  'Shipped',
+  'Out for Delivery',
+  'Delivered',
+  'Cancelled',
+];
+
 export default function Dashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [chartPeriod, setChartPeriod] = useState('monthly');
 
   useEffect(() => {
     paymentService.getAdminDashboard()
@@ -18,24 +30,87 @@ export default function Dashboard() {
   if (loading) return <Loading text="Loading dashboard analytics..." />;
   if (!data) return <div className="alert alert-error">Failed to load dashboard data.</div>;
 
-  const { stats, lowStockProducts, recentOrders, bestSellingProducts, monthlyRevenue } = data;
+  const {
+    stats,
+    orderStatusBreakdown = {},
+    lowStockProducts,
+    recentOrders,
+    bestSellingProducts,
+    dailyRevenueSeries = [],
+    monthlyRevenue = [],
+    yearlyRevenueSeries = [],
+  } = data;
 
-  const maxRevenue = Math.max(...(monthlyRevenue.map(m => Number(m.revenue)) || [1]), 1);
+  const activeSeries =
+    chartPeriod === 'daily'
+      ? dailyRevenueSeries
+      : chartPeriod === 'yearly'
+        ? yearlyRevenueSeries
+        : monthlyRevenue;
+
+  const maxRevenue = Math.max(...(activeSeries.map(m => Number(m.revenue)) || [1]), 1);
 
   return (
     <div>
-      <div style={{ marginBottom: '24px' }}>
-        <div className="section-eyebrow">Admin Dashboard</div>
-        <h1 style={{ fontSize: '26px' }}>ElectroMart Overview</h1>
+      <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <div className="section-eyebrow">Admin Dashboard</div>
+          <h1 style={{ fontSize: '26px' }}>ElectroMart Business Analytics</h1>
+        </div>
+        <Link to="/admin/orders" className="btn btn-primary btn-sm">Manage & Track Orders</Link>
       </div>
 
-      {/* KPI Cards */}
+      {/* Revenue & Order KPI Cards (8-Card Grid) */}
       <div className="kpi-grid">
         {[
-          { label: 'Total Revenue', value: formatCurrency(stats.totalRevenue), sub: 'Paid & COD orders', color: 'var(--accent-orange)' },
-          { label: 'Total Orders', value: stats.totalOrders, sub: `${stats.pendingOrders} pending`, color: 'var(--navy-900)' },
-          { label: 'Total Customers', value: stats.totalCustomers, sub: 'Registered accounts', color: '#1D4ED8' },
-          { label: 'Active Products', value: stats.totalProducts, sub: `${stats.lowStockCount} low stock`, color: '#15803D' },
+          {
+            label: 'Daily Revenue (Today)',
+            value: formatCurrency(stats.dailyRevenue),
+            sub: `${stats.ordersToday} orders placed today`,
+            color: 'var(--accent-orange)',
+          },
+          {
+            label: 'Monthly Revenue',
+            value: formatCurrency(stats.monthlyRevenueTotal),
+            sub: `${stats.ordersThisMonth} orders this month`,
+            color: '#1D4ED8',
+          },
+          {
+            label: 'Yearly Revenue',
+            value: formatCurrency(stats.yearlyRevenueTotal),
+            sub: `${stats.ordersThisYear} orders this year`,
+            color: '#0F766E',
+          },
+          {
+            label: 'All-Time Revenue',
+            value: formatCurrency(stats.totalRevenue),
+            sub: `Avg order: ${formatCurrency(stats.avgOrderValue)}`,
+            color: 'var(--navy-900)',
+          },
+          {
+            label: 'Total Orders',
+            value: stats.totalOrders,
+            sub: `${stats.pendingOrders} pending · ${stats.cancelledOrders} cancelled`,
+            color: 'var(--navy-900)',
+          },
+          {
+            label: 'Delivered Today',
+            value: stats.deliveredTodayCount,
+            sub: `${formatCurrency(stats.deliveredTodayRevenue)} delivered today`,
+            color: '#15803D',
+          },
+          {
+            label: 'Packed & In Transit',
+            value: stats.inTransitOrders,
+            sub: `${stats.totalDelivered} total delivered`,
+            color: '#0369A1',
+          },
+          {
+            label: 'Customers & Products',
+            value: `${stats.totalCustomers} / ${stats.totalProducts}`,
+            sub: `${stats.lowStockCount} low-stock alerts`,
+            color: '#7C3AED',
+          },
         ].map(card => (
           <div key={card.label} className="kpi-card">
             <div className="kpi-label">{card.label}</div>
@@ -45,22 +120,91 @@ export default function Dashboard() {
         ))}
       </div>
 
+      {/* Order Tracking Status Pipeline */}
+      <div className="card card-pad" style={{ marginBottom: '20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+          <h2 style={{ fontSize: '17px' }}>Order Fulfillment & Tracking Breakdown</h2>
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Click any stage to filter orders</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '10px' }}>
+          {PIPELINE_STATUSES.map(status => {
+            const info = orderStatusBreakdown[status] || { count: 0, amount: 0 };
+            return (
+              <Link
+                key={status}
+                to={`/admin/orders?status=${encodeURIComponent(status)}`}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border-subtle)',
+                  background: '#F7F8FA',
+                  textDecoration: 'none',
+                }}
+              >
+                <span className={`badge ${getStatusBadgeClass(status)}`} style={{ alignSelf: 'flex-start' }}>{status}</span>
+                <div style={{ fontSize: '20px', fontWeight: 700, fontFamily: 'var(--font-display)', color: 'var(--navy-900)' }}>
+                  {info.count}
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{formatCurrency(info.amount)}</div>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
       <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '20px', marginBottom: '20px' }}>
-        {/* Revenue Chart */}
+        {/* Revenue Chart with Daily / Monthly / Yearly Switcher */}
         <div className="card card-pad">
-          <h2 style={{ fontSize: '17px', marginBottom: '20px' }}>Monthly Revenue (Last 6 Months)</h2>
-          {monthlyRevenue.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)', fontSize: '14px' }}>No revenue data available yet.</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
+            <h2 style={{ fontSize: '17px' }}>
+              {chartPeriod === 'daily'
+                ? 'Daily Revenue (Last 14 Days)'
+                : chartPeriod === 'yearly'
+                  ? 'Yearly Revenue'
+                  : 'Monthly Revenue (Last 12 Months)'}
+            </h2>
+            <div style={{ display: 'flex', gap: '6px', background: '#F1F3F6', padding: '4px', borderRadius: '8px' }}>
+              {['daily', 'monthly', 'yearly'].map(period => (
+                <button
+                  key={period}
+                  type="button"
+                  onClick={() => setChartPeriod(period)}
+                  style={{
+                    border: 'none',
+                    borderRadius: '6px',
+                    padding: '5px 12px',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    textTransform: 'capitalize',
+                    background: chartPeriod === period ? '#17243B' : 'transparent',
+                    color: chartPeriod === period ? '#FFFFFF' : 'var(--text-secondary)',
+                  }}
+                >
+                  {period}
+                </button>
+              ))}
+            </div>
+          </div>
+          {activeSeries.length === 0 ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: '14px' }}>No revenue data available for this period yet.</div>
           ) : (
             <div className="revenue-chart">
-              {monthlyRevenue.map(m => (
-                <div key={m.month} className="revenue-bar-col" title={`${m.label}: ${formatCurrency(m.revenue)}`}>
+              {activeSeries.map((m, idx) => (
+                <div
+                  key={m.day || m.month || m.year || idx}
+                  className="revenue-bar-col"
+                  title={`${m.label}: ${formatCurrency(m.revenue)} (${m.orders_count} orders)`}
+                >
                   <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{formatCurrency(m.revenue)}</div>
                   <div
                     className="revenue-bar"
                     style={{ height: `${Math.max(8, (Number(m.revenue) / maxRevenue) * 160)}px` }}
                   />
-                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>{m.label.slice(0, 3)}</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>{m.label}</div>
                 </div>
               ))}
             </div>
@@ -109,7 +253,7 @@ export default function Dashboard() {
             <tbody>
               {recentOrders.map(order => (
                 <tr key={order.id}>
-                  <td><Link to={`/admin/orders`} style={{ color: 'var(--accent-orange)', fontWeight: 700 }}>{order.order_number}</Link></td>
+                  <td><Link to="/admin/orders" style={{ color: 'var(--accent-orange)', fontWeight: 700 }}>{order.order_number}</Link></td>
                   <td><div style={{ fontWeight: 600 }}>{order.customer_name}</div><div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{order.customer_email}</div></td>
                   <td style={{ fontWeight: 700 }}>{formatCurrency(order.total_amount)}</td>
                   <td><span className={`badge ${order.payment_method === 'COD' ? 'badge-warning' : 'badge-info'}`}>{order.payment_method}</span></td>

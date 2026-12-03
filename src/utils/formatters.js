@@ -18,6 +18,17 @@ export const formatDate = (dateStr) => {
   });
 };
 
+export const formatDateTime = (dateStr) => {
+  if (!dateStr) return '—';
+  return new Date(dateStr).toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
 export const FALLBACK_PRODUCT_IMAGE =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
@@ -48,6 +59,7 @@ export const getStatusBadgeClass = (status) => {
       return 'badge-success';
     case 'Confirmed':
     case 'Processing':
+    case 'Packed':
     case 'Shipped':
     case 'Out for Delivery':
       return 'badge-info';
